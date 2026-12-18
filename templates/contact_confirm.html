@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Confirm key{% endblock %}
+{% block content %}
+<div class="auth-wrap" style="max-width:640px">
+  <div class="card">
+    <p><a href="{{ url_for('contacts') }}">← Contacts</a></p>
+    <h1>{{ '📡 Key received from ' ~ address.split('://')[1] if source == 'network' else '📄 Key loaded from file' }}</h1>
+    <p class="muted">This is the public key of <strong>{{ info.display_name or info.name }}</strong> ({{ info.name }}). Before trusting it, compare the fingerprint with them.</p>
+    <label>Fingerprint (SHA-256 of their public key)</label>
+    <div class="fp" style="font-size:1.05rem;line-height:1.7">{% for grp in fp.split(':') %}<strong>{{ grp }}</strong>{{ ':' if not loop.last }}{% if loop.index % 8 == 0 %}<br>{% endif %}{% endfor %}</div>
+    <div class="callout mt">Ask {{ info.display_name or info.name }} to open <em>My keys</em> on their laptop and read the first line aloud. It must match exactly.</div>
+    {% if existing %}<div class="callout warn">You already have this key saved as <strong>{{ existing.display_name }}</strong>. Saving updates it.</div>{% endif %}
+    <form method="post" action="{{ url_for('contact_save') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="public_key_pem" value="{{ info.public_key_pem }}">
+      <input type="hidden" name="address" value="{{ address or '' }}">
+      <div class="grid grid-2" style="gap:12px">
+        <div class="field"><label>Name</label><input type="text" name="name" value="{{ info.name }}" required></div>
+        <div class="field"><label>Full name</label><input type="text" name="display_name" value="{{ info.display_name or info.name }}"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn ok" name="verified" value="yes">✓ Fingerprints match, save as verified</button>
+        <button class="btn secondary" name="verified" value="no">Save, check later</button>
+        <a class="btn secondary" href="{{ url_for('contacts') }}">Don't save</a>
+      </div>
+    </form>
+    <details class="mt"><summary class="muted">Show the public key</summary><pre class="pem mt">{{ info.public_key_pem }}</pre></details>
+  </div>
+</div>
+{% endblock %}

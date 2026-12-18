@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Unlock{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card">
+    <div style="font-size:2.4rem">🔐</div>
+    <h1>Unlock {{ owner.display_name }}'s keys</h1>
+    <p class="muted">Your password decrypts your private key into memory on this laptop. Lock it again any time.</p>
+    <p><span class="pill">Key {{ owner.fingerprint|shortfp }}…</span></p>
+    <form method="post" data-busy>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="password">Password</label>
+        <input type="password" id="password" name="password" required autofocus autocomplete="current-password"></div>
+      <button class="btn lg" style="width:100%"><span class="spinner"></span><span>Unlock</span></button>
+    </form>
+  </div>
+</div>
+{% endblock %}

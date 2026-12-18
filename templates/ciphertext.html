@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "macros.html" import hexdump %}
+{% block title %}Ciphertext · {{ item.filename }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p><a href="{{ url_for('item', item_id=item.id) }}">← {{ item.filename }}</a></p>
+    <h1>🔍 What the encrypted package contains</h1>
+    <p>This is everything the server (or anyone intercepting the file) sees for <strong>{{ item.filename }}</strong>.</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="{{ url_for('download_package', item_id=item.id) }}">⬇ Download package (.sfs.json)</a>
+  </div>
+</div>
+
+<div class="grid grid-3" style="margin-bottom:20px">
+  <div class="card stat"><span class="num">{{ ct_len|size }}</span><span class="label">Ciphertext (original {{ header.size|size }})</span></div>
+  <div class="card stat"><span class="num">{{ "%.3f"|format(entropy) }}</span><span class="label">Entropy, bits per byte (max possible here {{ "%.2f"|format(entropy_max) }})</span></div>
+  <div class="card stat"><span class="num">{{ item.package_size|size }}</span><span class="label">Package file on server</span></div>
+</div>
+
+<div class="grid grid-main">
+  <div>
+    <div class="card">
+      <h2>AES-256-GCM ciphertext · hex dump</h2>
+      <p class="muted">First {{ [ct_len, 1024]|min }} of {{ ct_len }} bytes. No readable text survives encryption.</p>
+      {{ hexdump(rows) }}
+    </div>
+    <div class="card">
+      <h2>Raw package JSON</h2>
+      <p class="muted">This is the downloadable file. Open it in Notepad, change one character of <code>ciphertext</code>, and upload it on <a href="{{ url_for('verify') }}">Open package</a> to see it rejected.</p>
+      <pre class="code">{{ json_preview }}</pre>
+    </div>
+  </div>
+  <div>
+    <div class="card">
+      <h2>Byte distribution</h2>
+      <p class="muted">Ciphertext bytes spread evenly across all values, like random noise. Plaintext would show tall spikes.</p>
+      <div class="histo">{% for label, c, frac in hist %}<div class="bar" style="height: {{ (frac * 100)|round(1) }}%" title="{{ label }}: {{ c }} bytes"></div>{% endfor %}</div>
+      <div class="histo-labels">{% for label, c, frac in hist %}<span>{{ label[0] }}</span>{% endfor %}</div>
+    </div>
+    <div class="card">
+      <h2>Other cryptographic fields</h2>
+      {% for name, raw in fields %}
+        <h3 class="mt">{{ {'nonce':'Nonce (IV)','tag':'GCM authentication tag','encrypted_key':'RSA-OAEP wrapped AES key','signature':'RSA-PSS signature'}[name] }} <small class="muted">· {{ raw|length }} bytes</small></h3>
+        <div class="fp">{{ raw.hex()[:96] }}{{ '…' if raw|length > 48 }}</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

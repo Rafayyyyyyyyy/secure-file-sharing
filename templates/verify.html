@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Open package{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Open a package file</h1><p>Got a <code>.sfs.json</code> some other way (chat, email), or edited one by hand? Decrypt and verify it here with your private key.</p></div>
+</div>
+<div class="grid grid-main">
+  <div class="card">
+    <form method="post" enctype="multipart/form-data" data-busy>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="dropzone">
+        <input type="file" name="package" id="pkg-input" accept=".json,application/json" required>
+        <div class="big">📦</div>
+        <div><strong>Drop a .sfs.json package</strong> or click to browse</div>
+        <div class="chosen" id="pkg-chosen"></div>
+      </div>
+      <button class="btn lg mt" style="width:100%"><span class="spinner"></span><span>🔓 Decrypt and verify</span></button>
+    </form>
+  </div>
+  <div class="card">
+    <h3>Good for the demo</h3>
+    <ol class="muted" style="padding-left:18px;margin:0">
+      <li>Download the package of any item you received.</li>
+      <li>Upload it here unchanged: it verifies.</li>
+      <li>Edit one character in <code>ciphertext</code>, <code>filename</code> or <code>signature</code> and upload again: it's rejected at the matching step.</li>
+    </ol>
+    <p class="muted mt mb0">The sender's signature is checked against the public key in your contacts. If the sender isn't a contact, the key inside the package is used and clearly flagged as untrusted.</p>
+  </div>
+</div>
+{% endblock %}

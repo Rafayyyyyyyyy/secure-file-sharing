@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Send{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Send securely</h1><p>Encrypted and signed <strong>on this laptop</strong>. Only the encrypted package is sent to the other laptop.</p></div>
+</div>
+
+<div class="grid grid-main">
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button type="button" data-tab="file" class="{{ 'active' if tab == 'file' }}">📄 File</button>
+      <button type="button" data-tab="folder" class="{{ 'active' if tab == 'folder' }}">🗂️ Folder</button>
+      <button type="button" data-tab="message" class="{{ 'active' if tab == 'message' }}">💬 Message</button>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" id="send-form" data-busy>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="kind" id="kind" value="{{ tab }}">
+      <input type="hidden" name="paths" id="paths">
+
+      <div class="field">
+        <label for="recipient">Recipient</label>
+        {% if contacts %}
+        <select name="contact" id="recipient" required>
+          <option value="">Choose who can open it…</option>
+          {% for c in contacts %}
+            <option value="{{ c.id }}" data-fp="{{ c.fingerprint|shortfp }}" data-verified="{{ c.verified }}" {{ 'selected' if c.id|string == preselect|string }}>{{ c.display_name }} ({{ c.name }}){{ '' if c.address else ' · no address' }}</option>
+          {% endfor %}
+        </select>
+        <div class="hint" id="fp-hint">Encrypted for this person's public key from your contacts.</div>
+        {% else %}
+        <div class="callout warn mb0">You have no contacts yet. <a href="{{ url_for('contacts') }}">Add a teammate's public key</a> first.</div>
+        {% endif %}
+      </div>
+
+      <div class="tab-panel {{ 'active' if tab == 'file' }}" data-panel="file">
+        <div class="field">
+          <label>File</label>
+          <div class="dropzone">
+            <input type="file" name="file" id="file-input">
+            <div class="big">📄</div>
+            <div><strong>Drop a file here</strong> or click to browse</div>
+            <div class="hint">Any type, up to 100 MB</div>
+            <div class="chosen" id="file-chosen"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel {{ 'active' if tab == 'folder' }}" data-panel="folder">
+        <div class="field">
+          <label>Folder</label>
+          <div class="dropzone">
+            <input type="file" name="folder" id="folder-input" webkitdirectory directory multiple>
+            <div class="big">🗂️</div>
+            <div><strong>Click to choose a folder</strong></div>
+            <div class="hint">The folder is zipped, then the zip is encrypted as one package.</div>
+            <div class="chosen" id="folder-chosen"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel {{ 'active' if tab == 'message' }}" data-panel="message">
+        <div class="field">
+          <label for="message">Message</label>
+          <textarea name="message" id="message" maxlength="20000" placeholder="Type a confidential message…"></textarea>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="note">Label (optional, visible metadata)</label>
+        <input type="text" name="note" id="note" maxlength="200" placeholder="e.g. Lab 5 results">
+        <div class="hint">Stored unencrypted in the header but protected from changes by the GCM tag and signature.</div>
+      </div>
+
+      <button class="btn lg" style="width:100%"><span class="spinner"></span><span>🔐 Encrypt, sign and send</span></button>
+    </form>
+  </div>
+
+  <div>
+    <div class="card">
+      <h3>What happens when you click send</h3>
+      <ol class="muted" style="padding-left:18px;margin:0">
+        <li>A random 256-bit AES key and 96-bit nonce are generated.</li>
+        <li>Your content is encrypted with <strong>AES-256-GCM</strong>.</li>
+        <li>The AES key is encrypted with the recipient's public key using <strong>RSA-OAEP</strong>.</li>
+        <li>SHA-256 of the original is signed with your private key using <strong>RSA-PSS</strong>.</li>
+        <li>Only the package is sent over Wi-Fi to the recipient's laptop. The plaintext never leaves this laptop.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Tip for the demo</h3>
+      <p class="muted mb0">After sending, open the item to view the ciphertext, or check the <a href="{{ url_for('network') }}">Network log</a> to show exactly which bytes crossed the Wi-Fi. The recipient decrypts on their own laptop.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

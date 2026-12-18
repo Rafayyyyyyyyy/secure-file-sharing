@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Set up this laptop{% endblock %}
+{% block content %}
+<div class="auth-wrap" style="max-width:520px">
+  <div class="card">
+    <span class="pill new">First run</span>
+    <h1 class="mt">Set up SecureShare on this laptop</h1>
+    <p class="muted">This creates <strong>your</strong> {{ algorithms.key_size }} key pair right here. The private key is encrypted with your password and never leaves this laptop. Teammates will only ever receive your public key.</p>
+    <form method="post" data-busy>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="name">Your name (short)</label>
+        <input type="text" id="name" name="name" value="{{ form.get('name','') }}" required pattern="[A-Za-z0-9_.\-]{3,32}" placeholder="e.g. rafay">
+        <div class="hint">Teammates see this. Letters, numbers, dot, dash or underscore.</div></div>
+      <div class="field"><label for="display_name">Full name</label>
+        <input type="text" id="display_name" name="display_name" value="{{ form.get('display_name','') }}" placeholder="e.g. Abdul Rafay Asad"></div>
+      <div class="field"><label for="password">Password</label>
+        <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password">
+        <div class="hint">Unlocks your private key. There is no reset, so remember it.</div></div>
+      <div class="field"><label for="confirm">Confirm password</label>
+        <input type="password" id="confirm" name="confirm" required minlength="8" autocomplete="new-password"></div>
+      <button class="btn lg" style="width:100%"><span class="spinner"></span><span>Generate my RSA key pair</span></button>
+    </form>
+  </div>
+</div>
+{% endblock %}

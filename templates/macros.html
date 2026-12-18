@@ -1,0 +1,23 @@
+{% macro hexdump(rows, cls='') -%}
+<div class="hex {{ cls }}">{% for off, hx, asc in rows %}<div class="row"><span class="off">{{ off }}</span><span class="bytes">{{ "%-47s"|format(hx) }}</span><span class="asc">{{ asc }}</span></div>{% else %}<div class="row"><span class="off">(empty)</span></div>{% endfor %}</div>
+{%- endmacro %}
+
+{% macro kind_pill(kind) -%}
+<span class="pill">{{ {'file':'📄 File','folder':'🗂️ Folder','message':'💬 Message'}.get(kind, kind) }}</span>
+{%- endmacro %}
+
+{% macro status_pill(item) -%}
+{% if item.direction == 'out' %}
+  {% if item.delivery == 'delivered' %}<span class="pill ok">✓ Delivered</span>
+  {% elif item.delivery == 'failed' %}<span class="pill bad">✗ Not delivered</span>
+  {% else %}<span class="pill warn">Not sent</span>{% endif %}
+{% elif item.last_result == 'verified' %}<span class="pill ok">✓ Verified</span>
+{% elif item.last_result == 'unknown_sender' %}<span class="pill warn">! Unknown sender</span>
+{% elif item.last_result == 'rejected' %}<span class="pill bad">✗ Rejected</span>
+{% elif not item.opened_at %}<span class="pill new">● New</span>
+{% else %}<span class="pill">Opened</span>{% endif %}
+{%- endmacro %}
+
+{% macro verified_pill(c) -%}
+{% if c.verified %}<span class="pill ok" title="Fingerprint compared in person">✓ Fingerprint checked</span>{% else %}<span class="pill warn" title="Compare fingerprints with this person">! Not checked</span>{% endif %}
+{%- endmacro %}

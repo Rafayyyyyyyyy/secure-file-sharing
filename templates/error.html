@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ error.code }}{% endblock %}
+{% block content %}
+<div class="auth-wrap"><div class="card" style="text-align:center">
+  <div style="font-size:2.6rem">{{ {403:'🚫',404:'🔎'}.get(error.code, '⚠️') }}</div>
+  <h1>{{ error.code }} · {{ error.name }}</h1>
+  <p class="muted">{{ error.description }}</p>
+  <a class="btn" href="{{ url_for('index') }}">Back to safety</a>
+</div></div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}How it works{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>How it works</h1><p>Every teammate runs SecureShare on their own laptop. Keys are made and kept there. Only public keys and encrypted packages travel over the Wi-Fi.</p></div>
+</div>
+
+<h2>0 · Key exchange (once per teammate)</h2>
+<div class="pipeline" style="grid-template-columns:repeat(4,1fr)">
+  <div class="stage"><div class="n">1</div><h3>Generate</h3><p>Each laptop creates its own RSA key pair at setup. The private key is encrypted with the owner's password.</p><div class="algo">RSA 3072 · PKCS#8</div></div>
+  <div class="stage"><div class="n">2</div><h3>Request</h3><p>Alina types Rafay's address on Contacts. Her laptop asks his laptop for its public key.</p><div class="algo">GET /api/identity</div></div>
+  <div class="stage"><div class="n">3</div><h3>Compare</h3><p>Both read the SHA-256 fingerprint aloud. A match proves no one swapped the key in transit.</p><div class="algo">SHA-256 fingerprint</div></div>
+  <div class="stage"><div class="n">4</div><h3>Save</h3><p>The public key is saved as a verified contact. Repeat the other way round.</p><div class="algo">contacts table</div></div>
+</div>
+
+<h2 style="margin-top:28px">1 · Sending (on the sender's laptop)</h2>
+<div class="pipeline">
+  <div class="stage"><div class="n">1</div><h3>Choose</h3><p>Pick a file, folder or message and a contact.</p><div class="algo">folder → ZIP</div></div>
+  <div class="stage"><div class="n">2</div><h3>Encrypt</h3><p>A fresh random AES-256 key and nonce encrypt the content. The header is bound as associated data.</p><div class="algo">AES-256-GCM</div></div>
+  <div class="stage"><div class="n">3</div><h3>Wrap key</h3><p>The AES key is encrypted with the recipient's public key.</p><div class="algo">RSA-OAEP · SHA-256</div></div>
+  <div class="stage"><div class="n">4</div><h3>Sign</h3><p>The sender signs the header plus SHA-256 of the original with their own private key.</p><div class="algo">RSA-PSS · SHA-256</div></div>
+  <div class="stage"><div class="n">5</div><h3>Deliver</h3><p>Only the encrypted package is sent to the recipient's laptop.</p><div class="algo">POST /api/inbox</div></div>
+</div>
+
+<h2 style="margin-top:28px">2 · Receiving (on the recipient's laptop)</h2>
+<div class="pipeline">
+  <div class="stage"><div class="n">1</div><h3>Check address</h3><p>Is the package for my key fingerprint? Otherwise it's refused at the door.</p><div class="algo">SHA-256 fingerprint</div></div>
+  <div class="stage"><div class="n">2</div><h3>Unwrap key</h3><p>My private key, which never left my laptop, recovers the AES key.</p><div class="algo">RSA-OAEP</div></div>
+  <div class="stage"><div class="n">3</div><h3>Decrypt</h3><p>AES-GCM decrypts and checks the tag. Any change → rejected.</p><div class="algo">AES-256-GCM tag</div></div>
+  <div class="stage"><div class="n">4</div><h3>Verify</h3><p>The sender's public key from my contacts checks the signature.</p><div class="algo">RSA-PSS</div></div>
+  <div class="stage"><div class="n">5</div><h3>Release</h3><p>Only if every check passes is the file shown or saved.</p><div class="algo">report + file</div></div>
+</div>
+
+<div class="grid grid-2" style="margin-top:28px">
+  <div class="card">
+    <h2>What crosses the network</h2>
+    <pre class="code">GET  /api/identity   →  { name, fingerprint, public_key_pem }
+POST /api/inbox      →  {
+  "format": "SFS-PKG-1",
+  "header": { id, kind, filename, size, created_at,
+              sender:{name,fingerprint}, recipient:{name,fingerprint} },
+  "encrypted_key": "&lt;RSA-OAEP(AES key)&gt;",
+  "nonce":         "&lt;12 bytes&gt;",
+  "ciphertext":    "&lt;AES-256-GCM output&gt;",
+  "tag":           "&lt;16-byte GCM tag&gt;",
+  "signature":     "&lt;RSA-PSS over header || SHA-256(file)&gt;",
+  "sender_public_key": "-----BEGIN PUBLIC KEY-----..."
+}</pre>
+    <p class="muted mt mb0">Never sent: plaintext, AES keys in the clear, private keys, passwords. Other laptops can't open your pages either: only <code>/api/identity</code> and <code>/api/inbox</code> answer over the network.</p>
+  </div>
+  <div class="card">
+    <h2>Course topics applied</h2>
+    <ul class="muted">
+      <li>AES and block cipher modes: GCM authenticated encryption</li>
+      <li>RSA public key cryptography: OAEP key transport</li>
+      <li>Key distribution: public-key exchange with fingerprint verification (stops man-in-the-middle)</li>
+      <li>Hash functions: SHA-256 digests and fingerprints</li>
+      <li>Digital signatures and authentication: RSA-PSS</li>
+      <li>Message authentication: GCM tag over ciphertext and header</li>
+    </ul>
+    <h3>Honest limits</h3>
+    <p class="muted mb0">Header metadata (names, filename, size) is readable but tamper-proof. Plain <code>http</code> is fine because packages are already encrypted; <code>--https</code> also hides the metadata. Both laptops must be online at the same time for direct delivery; otherwise export the package and import it with <em>Open file</em>.</p>
+  </div>
+</div>
+{% endblock %}

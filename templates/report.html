@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "macros.html" import hexdump %}
+{% block title %}Verification report{% endblock %}
+{% block content %}
+{% set sig = (res.steps|selectattr('name', 'equalto', 'Digital signature (RSA-PSS / SHA-256)')|list)[0] %}
+<div class="page-head">
+  <div>
+    {% if item %}<p><a href="{{ url_for('item', item_id=item.id) }}">← {{ item.filename }}</a>{% if source == 'tamper' %} · <a href="{{ url_for('tamper', item_id=item.id) }}">Tamper lab</a>{% endif %}</p>
+    {% else %}<p><a href="{{ url_for('verify') }}">← Open package</a></p>{% endif %}
+    <h1>Verification report</h1>
+    <p>{% if source == 'tamper' %}Tampered copy of <strong>{{ item.filename }}</strong>{% elif source == 'upload' %}Uploaded file <strong>{{ upload_name }}</strong>{% else %}<strong>{{ item.filename }}</strong> from your inbox{% endif %}</p>
+  </div>
+  <div class="btn-row no-print">
+    <button class="btn secondary" onclick="window.print()">🖨 Print / save PDF</button>
+  </div>
+</div>
+
+{% if tamper %}
+<div class="card" style="margin-bottom:20px;border-color:#f5c2c2">
+  <h2>🧪 Attack applied: {{ tamper.title }}</h2>
+  <p class="muted">{{ tamper.story }}</p>
+  <dl class="kv">
+    <dt>Field changed</dt><dd class="mono">{{ tamper.field }}</dd>
+    {% if tamper.offset is defined %}<dt>Byte offset</dt><dd class="mono">{{ tamper.offset }}</dd>{% endif %}
+    <dt>Before</dt><dd class="mono">{{ tamper.before }}</dd>
+    <dt>After</dt><dd class="mono">{{ tamper.after }}</dd>
+  </dl>
+  <div class="btn-row mt">
+    {% if tampered_b64 %}<a class="btn sm secondary" download="TAMPERED_{{ item.filename }}.sfs.json" href="data:application/json;base64,{{ tampered_b64 }}">⬇ Download the tampered package</a>{% endif %}
+    <a class="btn sm secondary" href="{{ url_for('tamper', item_id=item.id) }}">Try another attack</a>
+  </div>
+</div>
+{% endif %}
+
+{% if res.ok and contact %}
+<div class="verdict ok"><div class="icon">✓</div><div>
+  <h1>Authentic and unmodified</h1>
+  <p>Decrypted on this laptop with your private key. The GCM tag and {{ contact.display_name }}'s signature are both valid{% if not contact.verified %}. You haven't confirmed their fingerprint yet{% endif %}.</p>
+</div></div>
+{% elif res.ok %}
+<div class="verdict warn"><div class="icon">!</div><div>
+  <h1>Decrypted, but the sender is unknown</h1>
+  <p>The file is intact and signed by key {{ (res.sender_fp or '')|shortfp }}…, but that key is not in your contacts, so you can't know who "{{ header.sender.name }}" really is. Add and verify their key to trust it.</p>
+</div></div>
+{% else %}
+<div class="verdict bad"><div class="icon">✗</div><div>
+  <h1>Rejected: {{ res.failed_step }}</h1>
+  <p>{% if source == 'tamper' %}The attack was detected. {% endif %}No plaintext was released.</p>
+</div></div>
+{% endif %}
+
+<div class="grid grid-main">
+  <div>
+    <div class="card">
+      <h2>Checks, in order</h2>
+      <ol class="steps">
+        {% for s in res.steps %}
+        <li class="{{ s.status }}">
+          <span class="dot">{{ {'pass':'✓','fail':'✗','warn':'!','skip':'–'}[s.status] }}</span>
+          <div><div class="name">{{ s.name }}</div><div class="detail">{{ s.detail }}</div></div>
+          <span class="pill {{ {'pass':'ok','fail':'bad','warn':'warn','skip':''}[s.status] }}">{{ s.status|upper }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+
+    {% if res.ok and preview %}
+    <div class="card">
+      <div class="btn-row" style="justify-content:space-between;margin-bottom:12px">
+        <h2 class="mb0">{{ {'message':'💬 Decrypted message','folder':'🗂️ Folder contents','image':'🖼️ Decrypted image','text':'📄 Decrypted content','none':'📄 Decrypted file'}[preview.type] }}</h2>
+        {% if source == 'inbox' %}<a class="btn ok" href="{{ url_for('download_plain', item_id=item.id) }}">⬇ Download {{ header.filename }}</a>
+        {% elif download_token %}<a class="btn ok" href="{{ url_for('verify_download', token=download_token) }}">⬇ Download {{ header.filename }}</a>{% endif %}
+      </div>
+      {% if preview.type == 'message' %}<div class="message-bubble">{{ preview.text }}</div>
+      {% elif preview.type == 'image' %}<div class="preview-box"><img src="{{ preview.src }}" alt="decrypted image"></div>
+      {% elif preview.type == 'text' %}<div class="preview-box"><pre>{{ preview.text }}</pre></div>{% if preview.truncated %}<p class="hint">Preview truncated. Download for the full file.</p>{% endif %}
+      {% elif preview.type == 'folder' %}
+        <div class="preview-box" style="padding:0"><table><thead><tr><th>Path</th><th class="right">Size</th></tr></thead><tbody>
+        {% for name, size in preview.entries %}<tr><td class="mono">{{ name }}</td><td class="right nowrap">{{ size|size }}</td></tr>{% endfor %}
+        </tbody></table></div>
+      {% else %}<p class="muted mb0">No preview for this file type ({{ header.content_type }}). Download it to open.</p>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if res.ok and before %}
+    <div class="card">
+      <h2>Before and after decryption</h2>
+      <div class="grid grid-2">
+        <div><h3>Ciphertext (stored)</h3>{{ hexdump(before, 'small') }}</div>
+        <div><h3>Plaintext (recovered)</h3>{{ hexdump(after, 'small plain') }}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Signature</h2>
+      {% if sig.status == 'pass' %}<p><span class="pill ok">✓ VALID</span></p><p class="muted mb0">Signed by <strong>{{ contact.display_name if contact else header.sender.name ~ ' (unknown key)' }}</strong> with RSA-PSS over SHA-256.</p>
+      {% elif sig.status == 'fail' %}<p><span class="pill bad">✗ INVALID</span></p><p class="muted mb0">{{ sig.detail }}</p>
+      {% else %}<p><span class="pill">NOT CHECKED</span></p><p class="muted mb0">An earlier check failed, so the signature was never reached.</p>{% endif %}
+    </div>
+    {% if header %}
+    <div class="card">
+      <h2>Key fingerprints</h2>
+      <p class="muted">SHA-256 of each public key. Compare them out loud with your teammate to rule out a swapped key.</p>
+      <h3>Sender · {{ header.sender.name }}</h3>
+      <div class="fp">{{ res.sender_fp or header.sender.fingerprint }}</div>
+      {% if res.sender_key_source %}<p class="hint">Key used: {{ ('your contact list' ~ (' (fingerprint checked)' if contact and contact.verified else ' (fingerprint not checked yet)')) if res.sender_key_source == 'directory' else 'embedded in the package, NOT a known contact' }}</p>{% endif %}
+      <h3 class="mt">Recipient (you) · {{ header.recipient.name }}</h3>
+      <div class="fp">{{ res.recipient_fp }}</div>
+    </div>
+    {% endif %}
+    <div class="card">
+      <h2>Algorithms</h2>
+      <dl class="kv">{% for k, v in algorithms.items() %}<dt>{{ k.replace('_',' ')|capitalize }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+    </div>
+    {% if header %}
+    <div class="card">
+      <h2>Package</h2>
+      <dl class="kv">
+        <dt>ID</dt><dd class="mono" style="font-size:.75rem">{{ header.id }}</dd>
+        <dt>Filename</dt><dd>{{ header.filename }}</dd>
+        <dt>Type</dt><dd>{{ header.kind }}</dd>
+        <dt>Size</dt><dd>{{ header.size|size }}</dd>
+        <dt>Created</dt><dd>{{ header.created_at|localtime }}</dd>
+      </dl>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

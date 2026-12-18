@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "macros.html" import verified_pill %}
+{% block title %}Contacts{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>👥 Contacts and key exchange</h1><p>Collect your teammates' <strong>public</strong> keys. You need someone's public key to encrypt for them and to check their signatures.</p></div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Add a teammate over Wi-Fi</h2>
+    <p class="muted">Ask them for the address on their Inbox page. Your laptop requests their public key from their laptop.</p>
+    <form method="post" action="{{ url_for('contact_fetch') }}" data-busy>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="address">Their address</label>
+        <input type="text" id="address" name="address" required placeholder="e.g. 192.168.1.23:5000"></div>
+      <button class="btn"><span class="spinner"></span><span>Fetch public key</span></button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>…or import a public key file</h2>
+    <p class="muted">If they sent you their <code>_public.pem</code> another way (chat, email).</p>
+    <form method="post" action="{{ url_for('contact_import') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="grid grid-2" style="gap:12px">
+        <div class="field"><label>Name</label><input type="text" name="name" required placeholder="e.g. alina"></div>
+        <div class="field"><label>Full name</label><input type="text" name="display_name" placeholder="optional"></div>
+      </div>
+      <div class="field"><label>Public key (.pem)</label><input type="file" name="pem" accept=".pem,.txt" required></div>
+      <button class="btn secondary">Import key</button>
+    </form>
+  </div>
+</div>
+
+<div class="card tight">
+  <div class="card-head"><h2>Your contacts</h2><span class="muted">Public keys stored on this laptop</span></div>
+  {% if contacts %}
+  <table>
+    <thead><tr><th>Contact</th><th>Fingerprint</th><th>Address</th><th>Trust</th><th></th></tr></thead>
+    <tbody>
+    {% for c in contacts %}
+      <tr>
+        <td><strong>{{ c.display_name }}</strong><br><small>{{ c.name }}</small></td>
+        <td><code title="{{ c.fingerprint }}">{{ c.fingerprint|shortfp }}…</code></td>
+        <td>
+          <form method="post" action="{{ url_for('contact_address', cid=c.id) }}" class="btn-row" style="flex-wrap:nowrap">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="address" value="{{ (c.address or '').split('://')[-1] }}" placeholder="no address" style="width:180px;padding:6px 8px">
+            <button class="btn sm secondary" title="Save address">Save</button>
+          </form>
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('contact_verify', cid=c.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="verified" value="{{ 'no' if c.verified else 'yes' }}">
+            <button class="pill-btn" title="{{ 'Mark as not checked' if c.verified else 'I compared the fingerprint with them' }}">{{ verified_pill(c) }}</button>
+          </form>
+        </td>
+        <td class="right"><div class="btn-row" style="justify-content:flex-end;flex-wrap:nowrap">
+          <a class="btn sm" href="{{ url_for('send', to=c.id) }}">Send</a>
+          <a class="btn sm secondary" href="{{ url_for('contact_pem', cid=c.id) }}">.pem</a>
+          <form method="post" action="{{ url_for('contact_delete', cid=c.id) }}" style="margin:0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn sm secondary" title="Remove">✕</button>
+          </form></div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><span class="big">🤝</span>No contacts yet. Add a teammate above.</div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>Why compare fingerprints?</h3>
+  <p class="muted mb0">Public keys travel over the Wi-Fi in the open. Someone on the network could swap in their own key (a man-in-the-middle). A fingerprint is a SHA-256 hash of the key: if the groups you see match what your teammate reads from their own screen, the key is genuinely theirs.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Tamper lab{% endblock %}
+{% block content %}
+{% set expect = {
+  'ciphertext': ('AES-GCM tag check', 'bad'), 'tag': ('AES-GCM tag check', 'bad'), 'nonce': ('AES-GCM tag check', 'bad'),
+  'header': ('AES-GCM tag check (header is AAD)', 'bad'), 'encrypted_key': ('RSA-OAEP key unwrap', 'bad'),
+  'signature': ('RSA-PSS signature check', 'bad'), 'impersonation': ('RSA-PSS signature check (GCM passes!)', 'bad') } %}
+<div class="page-head">
+  <div>
+    <p><a href="{{ url_for('item', item_id=item.id) }}">← {{ item.filename }}</a></p>
+    <h1>🧪 Tamper lab</h1>
+    <p>Pick an attack. A modified <em>copy</em> of the package is made in memory and run through the normal decrypt-and-verify pipeline.</p>
+  </div>
+</div>
+<div class="grid grid-main">
+  <div class="card">
+    <form method="post" data-busy>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mode-list">
+      {% for key, (title, story) in modes.items() %}
+        <label class="mode">
+          <input type="radio" name="mode" value="{{ key }}" {{ 'checked' if loop.first }}>
+          <span><span class="t">{{ title }}</span><br><span class="s">{{ story }}</span><br>
+          <span class="pill bad expect">Expected to fail at: {{ expect[key][0] }}</span></span>
+        </label>
+      {% endfor %}
+      </div>
+      <button class="btn danger lg mt" style="width:100%"><span class="spinner"></span><span>Tamper and try to decrypt</span></button>
+    </form>
+  </div>
+  <div>
+    <div class="card">
+      <h3>Why there are three layers</h3>
+      <p class="muted"><strong>RSA-OAEP</strong> only lets the intended recipient recover the AES key.</p>
+      <p class="muted"><strong>AES-GCM</strong> detects any change to the ciphertext, nonce, tag or header.</p>
+      <p class="muted mb0"><strong>RSA-PSS</strong> catches what GCM can't: an attacker who builds a brand-new valid package with her own AES key. Only the real sender's private key can produce a valid signature.</p>
+    </div>
+    <div class="card">
+      <h3>Do it by hand</h3>
+      <p class="muted mb0">Download the <a href="{{ url_for('download_package', item_id=item.id) }}">encrypted package</a>, edit any character in a text editor, then upload it on <a href="{{ url_for('verify') }}">Open package</a>.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

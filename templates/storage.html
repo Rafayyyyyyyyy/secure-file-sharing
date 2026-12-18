@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Storage{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>🗄️ What this laptop stores</h1><p>Proof that nothing sensitive sits on disk in readable form.</p></div>
+</div>
+<div class="callout">Data folder: <code>{{ data_dir }}</code>. The <code>packages/</code> folder holds the same .sfs.json files shown below.</div>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>My identity</h2>
+    <dl class="kv">
+      <dt>Password</dt><dd><code>{{ owner.password_hash[:40] }}…</code><br><small class="muted">salted scrypt hash</small></dd>
+      <dt>Private key</dt><dd><code>{{ owner.enc_private_pem.split('\n')[0] }}</code><br><small class="muted">PKCS#8, encrypted with my password</small></dd>
+      <dt>Public key</dt><dd><code>{{ owner.fingerprint|shortfp }}…</code></dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Contacts</h2>
+    <p class="muted">Only public keys of teammates.</p>
+    {% for c in contacts %}<div class="btn-row" style="justify-content:space-between"><span>{{ c.name }}</span><code>{{ c.fingerprint|shortfp }}…</code></div>{% else %}<p class="muted mb0">None yet.</p>{% endfor %}
+  </div>
+</div>
+<div class="card tight">
+  <div class="card-head"><h2>Packages on disk</h2><span class="muted">Latest 50</span></div>
+  {% if rows %}
+  <table>
+    <thead><tr><th>Direction</th><th>Peer</th><th>Filename</th><th>Stored ciphertext (base64)</th><th>Size</th></tr></thead>
+    <tbody>
+    {% for it, snippet in rows %}
+      <tr>
+        <td>{{ '↓ in' if it.direction == 'in' else '↑ out' }}</td>
+        <td>{{ it.peer_name }}</td>
+        <td>{{ it.filename }}</td>
+        <td><code>{{ snippet }}…</code></td>
+        <td class="nowrap">{{ it.package_size|size }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">No packages yet.</div>{% endif %}
+</div>
+{% endblock %}

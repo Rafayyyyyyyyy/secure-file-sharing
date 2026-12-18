@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "macros.html" import hexdump, kind_pill, status_pill, verified_pill %}
+{% block title %}{{ item.filename }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p><a href="{{ url_for('dashboard') }}">← Inbox</a></p>
+    <h1>{{ kind_icon.get(item.kind, '📄') }} {{ item.filename }}</h1>
+    <p>{{ kind_pill(item.kind) }} {{ status_pill(item) }}
+      {% if incoming %}From <strong>{{ item.peer_name }}</strong>{% if item.from_address %} at {{ item.from_address }}{% endif %}{% else %}To <strong>{{ item.peer_name }}</strong>{% endif %}
+      · {{ item.created_at|localtime }}</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn secondary" href="{{ url_for('ciphertext_view', item_id=item.id) }}">🔍 View ciphertext</a>
+    <a class="btn secondary" href="{{ url_for('download_package', item_id=item.id) }}">⬇ Encrypted package (.sfs.json)</a>
+    {% if incoming %}
+    <form method="post" action="{{ url_for('open_item', item_id=item.id) }}" data-busy style="margin:0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn ok"><span class="spinner"></span><span>🔓 Decrypt and verify</span></button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if not incoming %}
+  {% if item.delivery == 'delivered' %}
+  <div class="callout">✓ Encrypted and signed on this laptop, then delivered to {{ item.peer_name }}'s laptop. {{ item.delivery_detail }} See the <a href="{{ url_for('network') }}">Network log</a> for the exact bytes sent.</div>
+  {% else %}
+  <div class="callout {{ 'bad' if item.delivery == 'failed' else 'warn' }}">
+    <strong>{{ 'Delivery failed.' if item.delivery == 'failed' else 'Not sent over the network.' }}</strong> {{ item.delivery_detail }}
+    <form method="post" action="{{ url_for('resend', item_id=item.id) }}" data-busy class="mt" style="margin-bottom:0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="btn-row"><button class="btn sm"><span class="spinner"></span><span>↻ Try sending again</span></button>
+      <span class="hint">Or download the encrypted package and give it to them another way; they open it with <em>Open file</em>.</span></div>
+    </form>
+  </div>
+  {% endif %}
+{% elif not contact %}
+  <div class="callout warn">{{ item.peer_name }} is not in your contacts, so there is no trusted key to check the signature against. <a href="{{ url_for('contacts') }}">Add their public key</a> first for a full verification.</div>
+{% endif %}
+
+<div class="grid grid-main">
+  <div>
+    <div class="card">
+      <h2>Ciphertext preview</h2>
+      <p class="muted">First 128 bytes · entropy <strong>{{ "%.3f"|format(entropy) }}</strong> bits/byte (random-looking data scores near the maximum for its size)</p>
+      {{ hexdump(cipher_preview) }}
+      <div class="btn-row mt"><a class="btn sm secondary" href="{{ url_for('ciphertext_view', item_id=item.id) }}">Full ciphertext view →</a></div>
+    </div>
+    {% if incoming %}
+    <div class="card">
+      <h2>🧪 Tamper lab</h2>
+      <p class="muted">Make a modified copy of this package (flip a bit, rename the file, impersonate the sender…) and watch verification reject it. The stored original is never changed.</p>
+      <a class="btn danger" href="{{ url_for('tamper', item_id=item.id) }}">Open tamper lab</a>
+    </div>
+    {% else %}
+    <div class="card">
+      <h2>🔒 You can't open this</h2>
+      <p class="muted mb0">The AES key is locked with {{ item.peer_name }}'s public key. Only their private key, which never leaves their laptop, can unlock it. Not even you, the sender.</p>
+    </div>
+    {% endif %}
+    <form method="post" action="{{ url_for('delete_item', item_id=item.id) }}" class="mt" onsubmit="return confirm('Delete this package from this laptop?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn sm secondary">🗑 Delete from this laptop</button>
+    </form>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Package header</h2>
+      <p class="muted">Readable metadata, protected by the GCM tag and the signature.</p>
+      <dl class="kv">
+        <dt>Package ID</dt><dd class="mono">{{ header.id }}</dd>
+        <dt>Type</dt><dd>{{ header.kind }}</dd>
+        <dt>Filename</dt><dd>{{ header.filename }}</dd>
+        {% if header.note %}<dt>Label</dt><dd>{{ header.note }}</dd>{% endif %}
+        <dt>Original size</dt><dd>{{ header.size|size }}</dd>
+        <dt>Created</dt><dd>{{ header.created_at|localtime }}</dd>
+      </dl>
+      <hr>
+      <h3>Sender · {{ header.sender.name }}</h3>
+      <div class="fp">{{ header.sender.fingerprint }}</div>
+      <h3 class="mt">Recipient · {{ header.recipient.name }}</h3>
+      <div class="fp">{{ header.recipient.fingerprint }}</div>
+      {% if contact %}<p class="mt mb0">Contact: <strong>{{ contact.display_name }}</strong> {{ verified_pill(contact) }}</p>{% endif %}
+    </div>
+    <div class="card">
+      <h2>Algorithms</h2>
+      <dl class="kv">{% for k, v in pkg.algorithms.items() %}<dt>{{ k.replace('_',' ')|capitalize }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

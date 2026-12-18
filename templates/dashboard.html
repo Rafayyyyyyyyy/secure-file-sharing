@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "macros.html" import kind_pill, status_pill %}
+{% block title %}Inbox{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Hi {{ me.display_name }} 👋</h1><p>Everything here is stored on this laptop only.</p></div>
+  <div class="btn-row">
+    <a class="btn secondary" href="{{ url_for('contacts') }}">👥 Contacts ({{ contacts }})</a>
+    <a class="btn" href="{{ url_for('send') }}">＋ Send securely</a>
+  </div>
+</div>
+
+<div class="grid grid-3" style="margin-bottom:20px">
+  <div class="card">
+    <h3>📡 Your address</h3>
+    {% if my_addresses %}{% for a in my_addresses %}<div class="fp" style="font-size:1rem">{{ a.split('://')[1] }}</div>{% endfor %}
+    <p class="hint mb0">Teammates type this on their Contacts page to get your public key and send you files.</p>
+    {% else %}<p class="muted mb0">No network found. Connect to Wi-Fi or a hotspot.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h3>🔑 Your key fingerprint</h3>
+    <div class="fp">{{ me.fingerprint|shortfp }}…</div>
+    <p class="hint mb0">Read this aloud when a teammate adds you.</p>
+  </div>
+  <div class="card stat"><span class="num" id="inbox-total" data-total="{{ inbox|length }}">{{ inbox|length }}</span><span class="label">Packages received · {{ unread }} not opened · {{ sent|length }} sent</span></div>
+</div>
+
+<div class="card tight">
+  <div class="card-head"><h2>📥 Inbox</h2><span class="muted">Received encrypted; decrypted only when you open them</span></div>
+  {% if inbox %}
+  <table>
+    <thead><tr><th>From</th><th>Item</th><th>Type</th><th>Size</th><th>Received</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for it in inbox %}
+      <tr class="link-row" data-href="{{ url_for('item', item_id=it.id) }}">
+        <td><strong>{{ it.peer_name }}</strong><br><small>{{ it.from_address or 'imported' }}</small></td>
+        <td><a href="{{ url_for('item', item_id=it.id) }}">{{ it.filename }}</a></td>
+        <td>{{ kind_pill(it.kind) }}</td>
+        <td class="nowrap">{{ it.plain_size|size }}</td>
+        <td class="nowrap">{{ it.created_at|localtime }}</td>
+        <td>{{ status_pill(it) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><span class="big">📭</span>Nothing yet. Give a teammate your address above so they can add you and send something.</div>
+  {% endif %}
+</div>
+
+<div class="card tight">
+  <div class="card-head"><h2>📤 Sent</h2><span class="muted">Encrypted for the recipient; you can't decrypt these</span></div>
+  {% if sent %}
+  <table>
+    <thead><tr><th>To</th><th>Item</th><th>Type</th><th>Size</th><th>Sent</th><th>Delivery</th></tr></thead>
+    <tbody>
+    {% for it in sent %}
+      <tr class="link-row" data-href="{{ url_for('item', item_id=it.id) }}">
+        <td><strong>{{ it.peer_name }}</strong></td>
+        <td><a href="{{ url_for('item', item_id=it.id) }}">{{ it.filename }}</a></td>
+        <td>{{ kind_pill(it.kind) }}</td>
+        <td class="nowrap">{{ it.plain_size|size }}</td>
+        <td class="nowrap">{{ it.created_at|localtime }}</td>
+        <td>{{ status_pill(it) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><span class="big">✉️</span>You haven't sent anything yet.</div>
+  {% endif %}
+</div>
+<div id="live-inbox" data-url="{{ url_for('inbox_count') }}"></div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Network log{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>📡 Network log</h1><p>Everything this laptop sent to or received from other laptops. Only public keys and encrypted packages ever cross the Wi-Fi.</p></div>
+  <a class="btn secondary" href="{{ url_for('network') }}">↻ Refresh</a>
+</div>
+<div class="card tight">
+  {% if rows %}
+  <table>
+    <thead><tr><th>Time</th><th>Direction</th><th>Peer</th><th>What</th><th>Bytes</th><th>Result</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="nowrap">{{ r.at|localtime }}</td>
+        <td>{% if r.direction == 'sent' %}<span class="pill new">↑ sent</span>{% else %}<span class="pill dark">↓ received</span>{% endif %}</td>
+        <td>{{ r.peer }}</td>
+        <td>{{ r.what }}{% if r.bytes > 100 %}<details><summary class="hint">Show the bytes on the wire</summary><pre class="code mt">{{ r.preview }}{% if r.bytes > 400 %}
+… ({{ r.bytes }} bytes total){% endif %}</pre></details>{% endif %}</td>
+        <td class="nowrap">{{ r.bytes|size }}</td>
+        <td>{% if r.status.startswith('200') %}<span class="pill ok">{{ r.status }}</span>{% else %}<span class="pill bad" title="{{ r.status }}">{{ r.status[:60] }}{{ '…' if r.status|length > 60 }}</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty"><span class="big">📶</span>No network activity yet.</div>{% endif %}
+</div>
+{% endblock %}

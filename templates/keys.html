@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}My keys{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>🔑 My keys</h1><p>Your RSA key pair lives on this laptop. Share the public key freely; the private key never leaves this laptop.</p></div>
+</div>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Public key</h2>
+    <p class="muted">Others use this to encrypt files for you and to verify your signatures.</p>
+    <label>Fingerprint (SHA-256)</label>
+    <div class="fp" style="font-size:1.05rem;line-height:1.7;font-weight:700">{% for line in user.fingerprint|fplines %}{{ line }}<br>{% endfor %}</div>
+    <p class="hint">When a teammate adds you, read this aloud so they can check it matches what their laptop received.</p>
+    <pre class="pem mt">{{ user.public_key_pem }}</pre>
+    <div class="btn-row mt">
+      <a class="btn secondary" href="{{ url_for('public_key') }}">⬇ Export public key (.pem)</a>
+      <button class="btn secondary" type="button" data-copy="{{ user.public_key_pem }}">Copy</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Private key</h2>
+    <p class="muted">Stored on this laptop as encrypted PKCS#8, locked with your password. It is unlocked in memory only while the app is unlocked.</p>
+    <pre class="pem">{{ user.enc_private_pem.split('\n')[:4]|join('\n') }}
+…
+{{ user.enc_private_pem.strip().split('\n')[-1] }}</pre>
+    <div class="btn-row mt">
+      <a class="btn secondary" href="{{ url_for('private_key_export') }}">⬇ Export private key (encrypted .pem)</a>
+    </div>
+    <p class="hint">The exported file is still password-protected. Keep it as a backup; never share it.</p>
+    <dl class="kv mt"><dt>Created</dt><dd>{{ user.created_at|localtime }}</dd><dt>Key last changed</dt><dd>{{ user.key_updated_at|localtime }}</dd></dl>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Import or replace your key pair</h2>
+  <div class="callout warn">Changing keys means packages sent to your old public key can no longer be opened, and teammates must fetch your new public key.</div>
+  <div class="grid grid-2">
+    <form method="post" action="{{ url_for('key_import') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="import">
+      <h3>Import an existing RSA private key</h3>
+      <div class="field"><label>Private key file (.pem)</label><input type="file" name="pem" accept=".pem,.key,.txt" required></div>
+      <div class="field"><label>Key file passphrase (if any)</label><input type="password" name="pem_password" autocomplete="off"></div>
+      <div class="field"><label>Your password</label><input type="password" name="password" required autocomplete="current-password"></div>
+      <button class="btn secondary">Import key</button>
+    </form>
+    <form method="post" action="{{ url_for('key_import') }}" data-busy>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="regenerate">
+      <h3>Generate a fresh key pair</h3>
+      <p class="muted">Creates a new {{ algorithms.key_size }} key pair.</p>
+      <div class="field"><label>Your password</label><input type="password" name="password" required autocomplete="current-password"></div>
+      <button class="btn danger"><span class="spinner"></span><span>Regenerate keys</span></button>
+    </form>
+  </div>
+</div>
+{% endblock %}
