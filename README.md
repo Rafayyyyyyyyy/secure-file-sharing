@@ -19,7 +19,7 @@ No central server, no cloud and no USB are involved.
 
 1. Install **Python 3.10+** from [python.org](https://www.python.org/downloads/). On the first installer screen tick **"Add python.exe to PATH"**.
 2. Download this repository (**Code → Download ZIP**) and unzip it, e.g. to `Documents\SecureShare`.
-3. Double-click **`run_windows.bat`**. The first run installs Flask and cryptography (needs internet once).
+3. Double-click **`run_windows.bat`**. The first run installs Flask and cryptography from the bundled **`wheels/`** folder, so **no internet is needed** (works with Python 3.10 to 3.14, 64-bit Windows).
 4. **Windows Firewall prompt:** *"Windows Defender Firewall has blocked some features of Python"* → tick **Private networks** → **Allow access**. This lets teammates' laptops deliver packages to yours.
    - Clicked Cancel by mistake? Start → *Allow an app through Windows Firewall* → Change settings → **Python** → tick **Private** → OK.
    - Your Wi-Fi must be **Private**: Settings → Network & internet → Wi-Fi → your network → Network profile type → **Private**.
@@ -29,7 +29,7 @@ Manual start (any OS):
 ```
 python -m venv .venv
 .venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
+pip install --no-index --find-links wheels -r requirements.txt colorama   # offline; or plain: pip install -r requirements.txt
 python app.py
 ```
 
